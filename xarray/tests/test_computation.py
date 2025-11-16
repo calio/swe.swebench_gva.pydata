@@ -2010,6 +2010,20 @@ def test_where_attrs() -> None:
             ),
             id="datetime",
         ),
+        pytest.param(
+            xr.DataArray(
+                pd.date_range("1970-01-01", freq="s", periods=3),
+                dims="x",
+                coords={"x": pd.timedelta_range("0s", freq="1s", periods=3)},
+            ),
+            xr.DataArray([0, 1], dims="degree", coords={"degree": [0, 1]}),
+            xr.DataArray(
+                [0, 1e9, 2e9],
+                dims="x",
+                coords={"x": pd.timedelta_range("0s", freq="1s", periods=3)},
+            ),
+            id="timedelta",
+        ),
     ],
 )
 def test_polyval(

@@ -1905,6 +1905,14 @@ def polyval(
     coeffs = coeffs.reindex(
         {degree_dim: np.arange(max_deg + 1)}, fill_value=0, copy=False
     )
+    
+    # For DataArray, check if there's a coordinate with the same name as the dimension
+    # If so, use that coordinate instead of the data (for backward compatibility)
+    from .dataarray import DataArray
+    if isinstance(coord, DataArray) and coord.dims and coord.dims[0] in coord.coords:
+        coord_name = coord.dims[0]
+        coord = coord.coords[coord_name]
+    
     coord = _ensure_numeric(coord)  # type: ignore # https://github.com/python/mypy/issues/1533 ?
 
     # using Horner's method
@@ -1934,10 +1942,13 @@ def _ensure_numeric(data: T_Xarray) -> T_Xarray:
 
     def to_floatable(x: DataArray) -> DataArray:
         if x.dtype.kind in "mM":
+            # For timedelta64 (kind='m'), don't use a fixed offset
+            # For datetime64 (kind='M'), use 1970-01-01 as the offset
+            offset = None if x.dtype.kind == "m" else np.datetime64("1970-01-01")
             return x.copy(
                 data=datetime_to_numeric(
                     x.data,
-                    offset=np.datetime64("1970-01-01"),
+                    offset=offset,
                     datetime_unit="ns",
                 ),
             )
