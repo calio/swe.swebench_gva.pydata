@@ -129,6 +129,10 @@ class Weighted:
         if skipna or (skipna is None and da.dtype.kind in "cfO"):
             da = da.fillna(0.0)
 
+        # convert boolean weights to numeric type to avoid einsum returning boolean
+        if weights.dtype == bool:
+            weights = weights.astype(float)
+
         # `dot` does not broadcast arrays, so this avoids creating a large
         # DataArray (if `weights` has additional dimensions)
         # maybe add fasttrack (`(da * weights).sum(dims=dim, skipna=skipna)`)

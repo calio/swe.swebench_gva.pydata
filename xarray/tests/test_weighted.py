@@ -309,3 +309,63 @@ def test_weighted_operations_keep_attr_da_in_ds(operation):
     result = getattr(data.weighted(weights), operation)(keep_attrs=True)
 
     assert data.a.attrs == result.a.attrs
+
+
+@pytest.mark.parametrize("as_dataset", (True, False))
+def test_weighted_mean_with_boolean_weights(as_dataset):
+    # GH issue: boolean weights should be converted to numeric type
+    # to avoid einsum returning boolean result
+
+    data = DataArray([1.0, 1.0, 1.0])
+    weights = DataArray(np.array([1, 1, 0], dtype=np.bool_))
+
+    if as_dataset:
+        data = data.to_dataset(name="data")
+
+    result = data.weighted(weights).mean()
+    expected = DataArray(1.0)
+
+    if as_dataset:
+        expected = expected.to_dataset(name="data")
+
+    assert_equal(expected, result)
+
+
+@pytest.mark.parametrize("as_dataset", (True, False))
+def test_weighted_sum_with_boolean_weights(as_dataset):
+    # GH issue: boolean weights should be converted to numeric type
+    # to avoid einsum returning boolean result
+
+    data = DataArray([1.0, 2.0, 3.0])
+    weights = DataArray(np.array([True, True, False], dtype=np.bool_))
+
+    if as_dataset:
+        data = data.to_dataset(name="data")
+
+    result = data.weighted(weights).sum()
+    expected = DataArray(3.0)
+
+    if as_dataset:
+        expected = expected.to_dataset(name="data")
+
+    assert_equal(expected, result)
+
+
+@pytest.mark.parametrize("as_dataset", (True, False))
+def test_weighted_sum_of_weights_with_boolean_weights(as_dataset):
+    # GH issue: boolean weights should be converted to numeric type
+    # to avoid einsum returning boolean result
+
+    data = DataArray([1.0, 2.0, 3.0])
+    weights = DataArray(np.array([True, True, False], dtype=np.bool_))
+
+    if as_dataset:
+        data = data.to_dataset(name="data")
+
+    result = data.weighted(weights).sum_of_weights()
+    expected = DataArray(2.0)
+
+    if as_dataset:
+        expected = expected.to_dataset(name="data")
+
+    assert_equal(expected, result)
