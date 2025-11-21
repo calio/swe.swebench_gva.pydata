@@ -26,22 +26,29 @@ def _maybe_null_out(result, axis, mask, min_count=1):
     """
     xarray version of pandas.core.nanops._maybe_null_out
     """
-    if hasattr(axis, "__len__"):  # if tuple or list
-        raise ValueError(
-            "min_count is not available for reduction with more than one dimensions."
-        )
-
     if axis is not None and getattr(result, "ndim", False):
-        null_mask = (mask.shape[axis] - mask.sum(axis) - min_count) < 0
+        # Handle both single and multiple axes
+        if hasattr(axis, "__len__"):  # if tuple or list
+            # For multiple axes, compute the product of sizes along those axes
+            valid_count = np.take(mask.shape, axis).prod() - mask.sum(axis)
+        else:
+            # For single axis
+            valid_count = mask.shape[axis] - mask.sum(axis)
+        
+        null_mask = (valid_count - min_count) < 0
         if null_mask.any():
             dtype, fill_value = dtypes.maybe_promote(result.dtype)
             result = result.astype(dtype)
             result[null_mask] = fill_value
 
-    elif getattr(result, "dtype", None) not in dtypes.NAT_TYPES:
-        null_mask = mask.size - mask.sum()
-        if null_mask < min_count:
-            result = np.nan
+    else:
+        # Handle scalar case (when axis is None or result.ndim == 0)
+        # Only apply null_out logic for non-NAT types
+        result_dtype = getattr(result, "dtype", None)
+        if result_dtype is not None and result_dtype.kind not in "Mm":
+            null_mask = mask.size - mask.sum()
+            if null_mask < min_count:
+                result = np.nan
 
     return result
 
