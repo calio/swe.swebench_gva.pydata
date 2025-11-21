@@ -1,0 +1,92 @@
+diff --git a/xarray/core/computation.py b/xarray/core/computation.py
+index 9fe93c887..d657cf9f8 100644
+--- a/xarray/core/computation.py
++++ b/xarray/core/computation.py
+@@ -1809,15 +1809,39 @@ def where(cond, x, y):
+         equivalent methods
+     """
+     # alignment for three arguments is complicated, so don't support it yet
+-    return apply_ufunc(
+-        duck_array_ops.where,
+-        cond,
++    # We need to preserve attributes from x or y (whichever is a DataArray)
++    # We pass x first to apply_ufunc to ensure it takes priority in attribute merging
++    def _where(x, cond, y):
++        return duck_array_ops.where(cond, x, y)
++    
++    # Call apply_ufunc without keep_attrs to avoid attribute merging
++    result = apply_ufunc(
++        _where,
+         x,
++        cond,
+         y,
+         join="exact",
+         dataset_join="exact",
+         dask="allowed",
++        keep_attrs=False,
+     )
++    
++    # Manually handle attribute preservation
++    # Prefer x's attributes, then y's, never cond's
++    from .dataarray import DataArray
++    from .dataset import Dataset
++    
++    attrs = None
++    if isinstance(x, (DataArray, Dataset)):
++        attrs = x.attrs
++    elif isinstance(y, (DataArray, Dataset)):
++        attrs = y.attrs
++    
++    if attrs is not None:
++        if isinstance(result, (DataArray, Dataset)):
++            result.attrs = attrs
++    
++    return result
+ 
+ 
+ def polyval(coord, coeffs, degree_dim="degree"):
+diff --git a/xarray/tests/test_computation.py b/xarray/tests/test_computation.py
+index c9a10b7cc..5aedcd697 100644
+--- a/xarray/tests/test_computation.py
++++ b/xarray/tests/test_computation.py
+@@ -1922,6 +1922,40 @@ def test_where() -> None:
+     assert_identical(expected, actual)
+ 
+ 
++def test_where_preserves_attrs() -> None:
++    # Test that xr.where preserves attributes from x or y
++    # GH issue: xr.where not preserving attributes
++    
++    # Case 1: x is a DataArray with attributes, y is a scalar
++    x = xr.DataArray([1, 2, 3], dims="x")
++    x.attrs["x_attr"] = "from_x"
++    cond = xr.DataArray([True, False, True], dims="x")
++    result = xr.where(cond, x, 0)
++    assert result.attrs == {"x_attr": "from_x"}
++    
++    # Case 2: x is a scalar, y is a DataArray with attributes
++    y = xr.DataArray([10, 20, 30], dims="x")
++    y.attrs["y_attr"] = "from_y"
++    cond = xr.DataArray([True, False, True], dims="x")
++    result = xr.where(cond, -1, y)
++    assert result.attrs == {"y_attr": "from_y"}
++    
++    # Case 3: both x and y have attributes (x takes priority)
++    x = xr.DataArray([1, 2, 3], dims="x")
++    x.attrs["x_attr"] = "from_x"
++    y = xr.DataArray([10, 20, 30], dims="x")
++    y.attrs["y_attr"] = "from_y"
++    cond = xr.DataArray([True, False, True], dims="x")
++    result = xr.where(cond, x, y)
++    assert result.attrs == {"x_attr": "from_x"}
++    
++    # Case 4: scalar DataArray with attributes as y
++    da = xr.DataArray(1)
++    da.attrs["foo"] = "bar"
++    result = xr.where(da == 0, -1, da)
++    assert result.attrs == {"foo": "bar"}
++
++
+ @pytest.mark.parametrize("use_dask", [True, False])
+ @pytest.mark.parametrize("use_datetime", [True, False])
+ def test_polyval(use_dask, use_datetime) -> None:

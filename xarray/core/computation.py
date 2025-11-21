@@ -1809,15 +1809,39 @@ def where(cond, x, y):
         equivalent methods
     """
     # alignment for three arguments is complicated, so don't support it yet
-    return apply_ufunc(
-        duck_array_ops.where,
-        cond,
+    # We need to preserve attributes from x or y (whichever is a DataArray)
+    # We pass x first to apply_ufunc to ensure it takes priority in attribute merging
+    def _where(x, cond, y):
+        return duck_array_ops.where(cond, x, y)
+    
+    # Call apply_ufunc without keep_attrs to avoid attribute merging
+    result = apply_ufunc(
+        _where,
         x,
+        cond,
         y,
         join="exact",
         dataset_join="exact",
         dask="allowed",
+        keep_attrs=False,
     )
+    
+    # Manually handle attribute preservation
+    # Prefer x's attributes, then y's, never cond's
+    from .dataarray import DataArray
+    from .dataset import Dataset
+    
+    attrs = None
+    if isinstance(x, (DataArray, Dataset)):
+        attrs = x.attrs
+    elif isinstance(y, (DataArray, Dataset)):
+        attrs = y.attrs
+    
+    if attrs is not None:
+        if isinstance(result, (DataArray, Dataset)):
+            result.attrs = attrs
+    
+    return result
 
 
 def polyval(coord, coeffs, degree_dim="degree"):

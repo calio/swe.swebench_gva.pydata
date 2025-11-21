@@ -1922,6 +1922,40 @@ def test_where() -> None:
     assert_identical(expected, actual)
 
 
+def test_where_preserves_attrs() -> None:
+    # Test that xr.where preserves attributes from x or y
+    # GH issue: xr.where not preserving attributes
+    
+    # Case 1: x is a DataArray with attributes, y is a scalar
+    x = xr.DataArray([1, 2, 3], dims="x")
+    x.attrs["x_attr"] = "from_x"
+    cond = xr.DataArray([True, False, True], dims="x")
+    result = xr.where(cond, x, 0)
+    assert result.attrs == {"x_attr": "from_x"}
+    
+    # Case 2: x is a scalar, y is a DataArray with attributes
+    y = xr.DataArray([10, 20, 30], dims="x")
+    y.attrs["y_attr"] = "from_y"
+    cond = xr.DataArray([True, False, True], dims="x")
+    result = xr.where(cond, -1, y)
+    assert result.attrs == {"y_attr": "from_y"}
+    
+    # Case 3: both x and y have attributes (x takes priority)
+    x = xr.DataArray([1, 2, 3], dims="x")
+    x.attrs["x_attr"] = "from_x"
+    y = xr.DataArray([10, 20, 30], dims="x")
+    y.attrs["y_attr"] = "from_y"
+    cond = xr.DataArray([True, False, True], dims="x")
+    result = xr.where(cond, x, y)
+    assert result.attrs == {"x_attr": "from_x"}
+    
+    # Case 4: scalar DataArray with attributes as y
+    da = xr.DataArray(1)
+    da.attrs["foo"] = "bar"
+    result = xr.where(da == 0, -1, da)
+    assert result.attrs == {"foo": "bar"}
+
+
 @pytest.mark.parametrize("use_dask", [True, False])
 @pytest.mark.parametrize("use_datetime", [True, False])
 def test_polyval(use_dask, use_datetime) -> None:
