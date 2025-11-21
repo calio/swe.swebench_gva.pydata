@@ -1,0 +1,31 @@
+diff --git a/xarray/tests/test_dataset.py b/xarray/tests/test_dataset.py
+index 6ab4c40cf..e66a5020b 100644
+--- a/xarray/tests/test_dataset.py
++++ b/xarray/tests/test_dataset.py
+@@ -3526,6 +3526,26 @@ class TestDataset:
+         assert_identical(expected, actual)
+         assert list(actual.xindexes) == ["z", "xx", "y"]
+ 
++    def test_stack_dtype_preservation(self) -> None:
++        # GH#7393 - stack should preserve dtype of coordinates
++        ds = Dataset(coords={"a": np.array([0], dtype="i4")})
++        stacked = ds.stack(b=("a",))
++        assert ds["a"].dtype == stacked["a"].dtype
++        assert stacked["a"].dtype == np.dtype("i4")
++
++        # Test with multiple int32 coordinates
++        ds = Dataset(
++            coords={
++                "a": np.array([0, 1], dtype="i4"),
++                "b": np.array([2, 3], dtype="i4"),
++            }
++        )
++        stacked = ds.stack(c=("a", "b"))
++        assert ds["a"].dtype == stacked["a"].dtype
++        assert ds["b"].dtype == stacked["b"].dtype
++        assert stacked["a"].dtype == np.dtype("i4")
++        assert stacked["b"].dtype == np.dtype("i4")
++
+     def test_unstack(self) -> None:
+         index = pd.MultiIndex.from_product([[0, 1], ["a", "b"]], names=["x", "y"])
+         ds = Dataset(data_vars={"b": ("z", [0, 1, 2, 3])}, coords={"z": index})
