@@ -1015,7 +1015,10 @@ class Variable(AbstractArray, NdimSizeLenMixin, VariableArithmetic):
         xarray.unify_chunks
         """
         if hasattr(self._data, "chunks"):
-            return Frozen({dim: c for dim, c in zip(self.dims, self.data.chunks)})
+            return Frozen({dim: c for dim, c in zip(self.dims, self._data.chunks)})
+        elif "chunks" in self.encoding:
+            # For zarr-backed arrays, chunks are stored in encoding
+            return Frozen({dim: c for dim, c in zip(self.dims, self.encoding["chunks"])})
         else:
             return {}
 
