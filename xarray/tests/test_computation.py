@@ -1929,6 +1929,45 @@ def test_where_attrs() -> None:
     assert_identical(expected, actual)
 
 
+def test_where_attrs_scalar_x() -> None:
+    # Test with scalar as second argument (x)
+    # When x is a scalar and y is also a scalar, attrs[1] doesn't exist,
+    # so we fall back to attrs[0] (cond's attrs)
+    cond = xr.DataArray([True, False], dims="x", attrs={"attr": "cond"})
+    actual = xr.where(cond, 1, 0, keep_attrs=True)
+    expected = xr.DataArray([1, 0], dims="x", attrs={"attr": "cond"})
+    assert_identical(expected, actual)
+
+
+def test_where_attrs_scalar_y() -> None:
+    # Test with scalar as third argument (y)
+    # When y is a scalar but x is a DataArray, we keep x's attributes
+    cond = xr.DataArray([True, False], dims="x", attrs={"attr": "cond"})
+    x = xr.DataArray([1, 1], dims="x", attrs={"attr": "x"})
+    actual = xr.where(cond, x, 0, keep_attrs=True)
+    expected = xr.DataArray([1, 0], dims="x", attrs={"attr": "x"})
+    assert_identical(expected, actual)
+
+
+def test_where_attrs_scalar_x_dataarray_y() -> None:
+    # Test with scalar as second argument (x) and DataArray as third (y)
+    # When x is a scalar, attrs[1] will be y's attributes
+    cond = xr.DataArray([True, False], dims="x", attrs={"attr": "cond"})
+    y = xr.DataArray([0, 0], dims="x", attrs={"attr": "y"})
+    actual = xr.where(cond, 1, y, keep_attrs=True)
+    expected = xr.DataArray([1, 0], dims="x", attrs={"attr": "y"})
+    assert_identical(expected, actual)
+
+
+def test_where_attrs_scalar_x_and_y() -> None:
+    # Test with both x and y as scalars
+    # When both x and y are scalars, we fall back to cond's attributes
+    cond = xr.DataArray([True, False], dims="x", attrs={"attr": "cond"})
+    actual = xr.where(cond, 1, 0, keep_attrs=True)
+    expected = xr.DataArray([1, 0], dims="x", attrs={"attr": "cond"})
+    assert_identical(expected, actual)
+
+
 @pytest.mark.parametrize("use_dask", [True, False])
 @pytest.mark.parametrize("use_datetime", [True, False])
 def test_polyval(use_dask, use_datetime) -> None:
