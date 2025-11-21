@@ -307,8 +307,19 @@ def apply_dataarray_vfunc(
     else:
         first_obj = _first_of_type(args, DataArray)
         name = first_obj.name
+    
+    # For coordinates, if keep_attrs is a callable, we need to preserve coordinate
+    # attributes from the inputs instead of using the callable (which is meant for
+    # data variable attributes only). Use "drop_conflicts" to merge coordinate attributes
+    # from all inputs, dropping any conflicting attributes.
+    if callable(keep_attrs):
+        # Use "drop_conflicts" for coordinates to preserve attributes from all inputs
+        # while dropping any conflicting attributes
+        coord_combine_attrs = "drop_conflicts"
+    else:
+        coord_combine_attrs = keep_attrs
     result_coords, result_indexes = build_output_coords_and_indexes(
-        args, signature, exclude_dims, combine_attrs=keep_attrs
+        args, signature, exclude_dims, combine_attrs=coord_combine_attrs
     )
 
     data_vars = [getattr(a, "variable", a) for a in args]

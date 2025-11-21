@@ -1,0 +1,70 @@
+diff --git a/xarray/core/computation.py b/xarray/core/computation.py
+index 3f7e8f742..e47c7f528 100644
+--- a/xarray/core/computation.py
++++ b/xarray/core/computation.py
+@@ -307,8 +307,19 @@ def apply_dataarray_vfunc(
+     else:
+         first_obj = _first_of_type(args, DataArray)
+         name = first_obj.name
++    
++    # For coordinates, if keep_attrs is a callable, we need to preserve coordinate
++    # attributes from the inputs instead of using the callable (which is meant for
++    # data variable attributes only). Use "drop_conflicts" to merge coordinate attributes
++    # from all inputs, dropping any conflicting attributes.
++    if callable(keep_attrs):
++        # Use "drop_conflicts" for coordinates to preserve attributes from all inputs
++        # while dropping any conflicting attributes
++        coord_combine_attrs = "drop_conflicts"
++    else:
++        coord_combine_attrs = keep_attrs
+     result_coords, result_indexes = build_output_coords_and_indexes(
+-        args, signature, exclude_dims, combine_attrs=keep_attrs
++        args, signature, exclude_dims, combine_attrs=coord_combine_attrs
+     )
+ 
+     data_vars = [getattr(a, "variable", a) for a in args]
+diff --git a/xarray/tests/test_computation.py b/xarray/tests/test_computation.py
+index da1bd0140..df4a957e4 100644
+--- a/xarray/tests/test_computation.py
++++ b/xarray/tests/test_computation.py
+@@ -1937,6 +1937,40 @@ def test_where_attrs() -> None:
+     assert actual.attrs == {}
+ 
+ 
++def test_where_attrs_with_coords() -> None:
++    # GH#7220 - coordinate attributes should be preserved with keep_attrs=True
++    x = xr.DataArray(
++        [1, 2, 3],
++        dims="time",
++        coords={"time": ("time", [0, 1, 2])},
++        attrs={"var_attr": "x_value"},
++    )
++    x.time.attrs = {"coord_attr": "time_value"}
++    
++    y = xr.DataArray(
++        [4, 5, 6],
++        dims="time",
++        coords={"time": ("time", [0, 1, 2])},
++        attrs={"var_attr": "y_value"},
++    )
++    y.time.attrs = {"coord_attr": "time_value"}
++    
++    cond = xr.DataArray(
++        [True, False, True],
++        dims="time",
++        coords={"time": ("time", [0, 1, 2])},
++    )
++    
++    # Test with keep_attrs=True
++    result = xr.where(cond, x, y, keep_attrs=True)
++    
++    # Data variable attributes should come from x
++    assert result.attrs == {"var_attr": "x_value"}
++    
++    # Coordinate attributes should be preserved
++    assert result.time.attrs == {"coord_attr": "time_value"}
++
++
+ @pytest.mark.parametrize(
+     "use_dask", [pytest.param(False, id="nodask"), pytest.param(True, id="dask")]
+ )

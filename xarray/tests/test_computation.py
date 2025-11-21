@@ -1937,6 +1937,40 @@ def test_where_attrs() -> None:
     assert actual.attrs == {}
 
 
+def test_where_attrs_with_coords() -> None:
+    # GH#7220 - coordinate attributes should be preserved with keep_attrs=True
+    x = xr.DataArray(
+        [1, 2, 3],
+        dims="time",
+        coords={"time": ("time", [0, 1, 2])},
+        attrs={"var_attr": "x_value"},
+    )
+    x.time.attrs = {"coord_attr": "time_value"}
+    
+    y = xr.DataArray(
+        [4, 5, 6],
+        dims="time",
+        coords={"time": ("time", [0, 1, 2])},
+        attrs={"var_attr": "y_value"},
+    )
+    y.time.attrs = {"coord_attr": "time_value"}
+    
+    cond = xr.DataArray(
+        [True, False, True],
+        dims="time",
+        coords={"time": ("time", [0, 1, 2])},
+    )
+    
+    # Test with keep_attrs=True
+    result = xr.where(cond, x, y, keep_attrs=True)
+    
+    # Data variable attributes should come from x
+    assert result.attrs == {"var_attr": "x_value"}
+    
+    # Coordinate attributes should be preserved
+    assert result.time.attrs == {"coord_attr": "time_value"}
+
+
 @pytest.mark.parametrize(
     "use_dask", [pytest.param(False, id="nodask"), pytest.param(True, id="dask")]
 )
