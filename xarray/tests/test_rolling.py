@@ -49,6 +49,30 @@ class TestDataArrayRolling:
                     expected.values[expected.values.nonzero()],
                 )
 
+    @pytest.mark.parametrize("da", (1, 2), indirect=True)
+    def test_rolling_iter_center(self, da) -> None:
+        # GH6738: test that center parameter is respected in iteration
+        rolling_obj = da.rolling(time=7, center=True)
+        rolling_obj_mean = rolling_obj.mean()
+
+        assert len(rolling_obj.window_labels) == len(da["time"])
+        assert_identical(rolling_obj.window_labels, da["time"])
+
+        for i, (label, window_da) in enumerate(rolling_obj):
+            assert label == da["time"].isel(time=i)
+
+            actual = rolling_obj_mean.isel(time=i)
+            expected = window_da.mean("time")
+
+            # TODO add assert_allclose_with_nan, which compares nan position
+            # as well as the closeness of the values.
+            assert_array_equal(actual.isnull(), expected.isnull())
+            if (~actual.isnull()).sum() > 0:
+                np.allclose(
+                    actual.values[actual.values.nonzero()],
+                    expected.values[expected.values.nonzero()],
+                )
+
     @pytest.mark.parametrize("da", (1,), indirect=True)
     def test_rolling_repr(self, da) -> None:
         rolling_obj = da.rolling(time=7)
