@@ -6656,6 +6656,31 @@ def test_trapz_datetime(dask, which_datetime):
     assert_allclose(actual, actual2 / 24.0)
 
 
+def test_integrate_dim_deprecated():
+    """Test that the 'dim' argument to integrate is deprecated."""
+    rs = np.random.RandomState(42)
+    coord = [0.2, 0.35, 0.4, 0.6, 0.7, 0.75, 0.76, 0.8]
+
+    da = xr.DataArray(
+        rs.randn(8, 6),
+        dims=["x", "y"],
+        coords={"x": coord},
+    )
+
+    # Test that using 'dim' raises a FutureWarning
+    with pytest.warns(FutureWarning, match="The `dim` argument to `integrate` is deprecated"):
+        da.integrate(dim="x")
+
+    # Test that using 'coord' does not raise a warning
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        da.integrate(coord="x")
+
+    # Test that specifying both 'dim' and 'coord' raises an error
+    with pytest.raises(ValueError, match="Cannot specify both `coord` and `dim`"):
+        da.integrate(coord="x", dim="x")
+
+
 def test_no_dict():
     d = Dataset()
     with pytest.raises(AttributeError):
