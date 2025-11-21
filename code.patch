@@ -1,0 +1,48 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index 807badded..895818387 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -420,14 +420,18 @@ class DataArray(AbstractArray, DataWithCoords):
+         return obj
+ 
+     def _to_temp_dataset(self) -> Dataset:
+-        return self._to_dataset_whole(name=_THIS_ARRAY, shallow_copy=False)
++        dataset = self._to_dataset_whole(name=_THIS_ARRAY, shallow_copy=False)
++        dataset.attrs = self.attrs
++        return dataset
+ 
+     def _from_temp_dataset(
+         self, dataset: Dataset, name: Hashable = __default
+     ) -> "DataArray":
+         variable = dataset._variables.pop(_THIS_ARRAY)
+         coords = dataset._variables
+-        return self._replace(variable, coords, name)
++        da = self._replace(variable, coords, name)
++        da.attrs = dataset.attrs
++        return da
+ 
+     def _to_dataset_split(self, dim: Hashable) -> Dataset:
+         def subset(dim, label):
+diff --git a/xarray/tests/test_dataarray.py b/xarray/tests/test_dataarray.py
+index 8c01ef9a6..0169761fe 100644
+--- a/xarray/tests/test_dataarray.py
++++ b/xarray/tests/test_dataarray.py
+@@ -2310,6 +2310,18 @@ class TestDataArray:
+                 )
+                 np.testing.assert_allclose(actual.values, expected)
+ 
++    def test_quantile_keep_attrs(self):
++        # Test dropped attrs
++        da = DataArray([0, 0], dims="x", attrs={"units": "K"})
++        result = da.quantile(0.9, dim="x", keep_attrs=False)
++        assert len(result.attrs) == 0
++        assert result.attrs == OrderedDict()
++
++        # Test kept attrs
++        result = da.quantile(0.9, dim="x", keep_attrs=True)
++        assert len(result.attrs) == 1
++        assert result.attrs == {"units": "K"}
++
+     def test_reduce_keep_attrs(self):
+         # Test dropped attrs
+         vm = self.va.mean()

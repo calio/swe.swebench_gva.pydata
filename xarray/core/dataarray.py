@@ -420,14 +420,18 @@ class DataArray(AbstractArray, DataWithCoords):
         return obj
 
     def _to_temp_dataset(self) -> Dataset:
-        return self._to_dataset_whole(name=_THIS_ARRAY, shallow_copy=False)
+        dataset = self._to_dataset_whole(name=_THIS_ARRAY, shallow_copy=False)
+        dataset.attrs = self.attrs
+        return dataset
 
     def _from_temp_dataset(
         self, dataset: Dataset, name: Hashable = __default
     ) -> "DataArray":
         variable = dataset._variables.pop(_THIS_ARRAY)
         coords = dataset._variables
-        return self._replace(variable, coords, name)
+        da = self._replace(variable, coords, name)
+        da.attrs = dataset.attrs
+        return da
 
     def _to_dataset_split(self, dim: Hashable) -> Dataset:
         def subset(dim, label):
