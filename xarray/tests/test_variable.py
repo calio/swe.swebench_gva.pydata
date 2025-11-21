@@ -1872,6 +1872,19 @@ class TestVariable(VariableSubclassobjects):
         expected = Variable(["x", "y"], [[2, 3], [3, 4], [4, 5]])
         assert_identical(v, expected)
 
+    def test_setitem_with_object_having_values_attribute(self):
+        # Test that objects with a .values attribute are not coerced
+        # when assigned to object dtype arrays (GH#2905)
+        class HasValues:
+            def __init__(self, value):
+                self.values = value
+
+        v = Variable(["x"], np.array([None], dtype=object))
+        obj = HasValues(5)
+        v[0] = obj
+        assert v.values[0] is obj
+        assert v.values[0].values == 5
+
     def test_coarsen(self):
         v = self.cls(["x"], [0, 1, 2, 3, 4])
         actual = v.coarsen({"x": 2}, boundary="pad", func="mean")
@@ -2307,6 +2320,20 @@ class TestAsCompatibleData:
         array = CustomIndexable(np.arange(3))
         orig = Variable(dims=("x"), data=array, attrs={"foo": "bar"})
         assert isinstance(orig._data, CustomIndexable)
+
+    def test_object_with_values_attribute(self):
+        # Test that objects with a .values attribute are not coerced
+        # when assigned to object dtype arrays (GH#2905)
+        class HasValues:
+            def __init__(self, value):
+                self.values = value
+
+        obj = HasValues(5)
+        result = as_compatible_data(obj)
+        # The object should be wrapped in an array, not coerced
+        assert isinstance(result, np.ndarray)
+        assert result.dtype == object
+        assert result.item() is obj
 
 
 def test_raise_no_warning_for_nan_in_binary_ops():
