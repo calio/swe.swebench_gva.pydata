@@ -316,6 +316,25 @@ class UnsignedIntegerCoder(VariableCoder):
                     if "_FillValue" in attrs:
                         new_fill = unsigned_dtype.type(attrs["_FillValue"])
                         attrs["_FillValue"] = new_fill
+            elif data.dtype.kind == "u":
+                if unsigned == "false":
+                    # Handle the OPeNDAP convention where _Unsigned="false" indicates
+                    # that unsigned bytes should be interpreted as signed bytes.
+                    # This is used by THREDDS servers and netCDF-c library.
+                    signed_dtype = np.dtype("i%s" % data.dtype.itemsize)
+                    transform = partial(np.asarray, dtype=signed_dtype)
+                    data = lazy_elemwise_func(data, transform, signed_dtype)
+                    if "_FillValue" in attrs:
+                        # Reinterpret unsigned fill value as signed
+                        fill_value = attrs["_FillValue"]
+                        if isinstance(fill_value, (int, np.integer)):
+                            # Use numpy array with casting to handle overflow correctly
+                            # First convert to unsigned type, then view as signed
+                            unsigned_arr = np.asarray(fill_value).astype(data.dtype)
+                            new_fill = unsigned_arr.view(signed_dtype).item()
+                        else:
+                            new_fill = signed_dtype.type(fill_value)
+                        attrs["_FillValue"] = new_fill
             else:
                 warnings.warn(
                     "variable %r has _Unsigned attribute but is not "

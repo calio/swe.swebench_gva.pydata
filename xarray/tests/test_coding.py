@@ -117,3 +117,49 @@ def test_scaling_offset_as_list(scale_factor, add_offset):
     encoded = coder.encode(original)
     roundtripped = coder.decode(encoded)
     assert_allclose(original, roundtripped)
+
+
+def test_UnsignedIntegerCoder_decode_unsigned_false():
+    # Test for handling _Unsigned="false" attribute (OPeNDAP convention)
+    # When _Unsigned="false", unsigned bytes should be interpreted as signed
+    unsigned_data = np.array([128, 255, 0, 1, 127], dtype="u1")
+    original = xr.Variable(("x",), unsigned_data, {"_Unsigned": "false"})
+    expected = xr.Variable(("x",), np.array([-128, -1, 0, 1, 127], dtype="i1"))
+    
+    coder = variables.UnsignedIntegerCoder()
+    decoded = coder.decode(original)
+    
+    assert_identical(expected, decoded)
+    assert decoded.dtype == np.dtype("i1")
+
+
+def test_UnsignedIntegerCoder_decode_unsigned_false_with_fillvalue():
+    # Test for handling _Unsigned="false" with _FillValue
+    unsigned_data = np.array([128, 255, 0, 1, 127], dtype="u1")
+    original = xr.Variable(
+        ("x",), unsigned_data, {"_Unsigned": "false", "_FillValue": 255}
+    )
+    
+    coder = variables.UnsignedIntegerCoder()
+    decoded = coder.decode(original)
+    
+    assert decoded.dtype == np.dtype("i1")
+    assert decoded.attrs["_FillValue"] == np.int8(-1)  # 255 as signed int8 is -1
+    expected = xr.Variable(
+        ("x",), np.array([-128, -1, 0, 1, 127], dtype="i1"), 
+        {"_FillValue": np.int8(-1)}
+    )
+    assert_identical(decoded, expected)
+
+
+def test_UnsignedIntegerCoder_decode_unsigned_true():
+    # Test for existing _Unsigned="true" behavior (should still work)
+    signed_data = np.array([-128, -1, 0, 1, 127], dtype="i1")
+    original = xr.Variable(("x",), signed_data, {"_Unsigned": "true"})
+    expected = xr.Variable(("x",), np.array([128, 255, 0, 1, 127], dtype="u1"))
+    
+    coder = variables.UnsignedIntegerCoder()
+    decoded = coder.decode(original)
+    
+    assert_identical(expected, decoded)
+    assert decoded.dtype == np.dtype("u1")
