@@ -3547,7 +3547,7 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
 
     def merge(
         self,
-        other: "CoercibleMapping",
+        other: Union["DataArray", "CoercibleMapping"],
         inplace: bool = None,
         overwrite_vars: Union[Hashable, Iterable[Hashable]] = frozenset(),
         compat: str = "no_conflicts",
@@ -3603,7 +3603,13 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
         MergeError
             If any variables conflict (see ``compat``).
         """
+        from .dataarray import DataArray
+
         _check_inplace(inplace)
+        # Convert DataArray to Dataset if needed, matching the behavior of the
+        # module-level merge() function
+        if isinstance(other, DataArray):
+            other = other.to_dataset()
         merge_result = dataset_merge_method(
             self,
             other,
