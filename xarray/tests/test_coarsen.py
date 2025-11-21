@@ -318,3 +318,30 @@ def test_coarsen_construct(dask: bool) -> None:
 
     with pytest.raises(ValueError):
         ds.coarsen(time=12).construct(time=("bar",))
+
+
+def test_coarsen_construct_preserves_coordinates() -> None:
+    """Test that coarsen.construct preserves non-dimensional coordinates."""
+    # GH#7233
+    da = xr.DataArray(np.arange(24), dims=["time"])
+    da = da.assign_coords(day=365 * da, label=da // 2)
+    ds = da.to_dataset(name="T")
+
+    # Verify original dataset has coordinates
+    assert "day" in ds.coords
+    assert "label" in ds.coords
+    assert "day" not in ds.data_vars
+    assert "label" not in ds.data_vars
+
+    # Apply coarsen.construct
+    result = ds.coarsen(time=12).construct(time=("year", "month"))
+
+    # Verify coordinates are preserved
+    assert "day" in result.coords
+    assert "label" in result.coords
+    assert "day" not in result.data_vars
+    assert "label" not in result.data_vars
+
+    # Verify the coordinates have the correct dimensions
+    assert result["day"].dims == ("year", "month")
+    assert result["label"].dims == ("year", "month")
