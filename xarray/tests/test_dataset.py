@@ -3260,6 +3260,25 @@ class TestDataset:
         assert_identical(obj, ds, check_default_indexes=False)
         assert len(obj.xindexes) == 0
 
+    def test_reset_index_drop(self) -> None:
+        # GH#6992: test that reset_index with drop=True works correctly
+        # when we have a MultiIndex created from coordinates
+        ds = Dataset(coords={"a": ("x", [1, 2, 3]), "b": ("x", ["a", "b", "c"])})
+        ds_indexed = ds.set_index(z=["a", "b"])
+        
+        # This should not raise ValueError: __len__() should return >= 0
+        result = ds_indexed.reset_index("z", drop=True)
+        
+        # After reset_index with drop=True, the index should be removed
+        # and the coordinates should become data variables
+        assert "z" not in result.coords
+        assert "z" not in result.xindexes
+        assert "a" in result.data_vars
+        assert "b" in result.data_vars
+        
+        # Check that we can access data_vars without errors
+        assert len(result.data_vars) == 2
+
     def test_reorder_levels(self) -> None:
         ds = create_test_multiindex()
         mindex = ds["x"].to_index()

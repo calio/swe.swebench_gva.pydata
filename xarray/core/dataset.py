@@ -4177,7 +4177,12 @@ class Dataset(
         }
         variables.update(new_variables)
 
-        coord_names = set(new_variables) | self._coord_names
+        # When drop=True, remove the dropped index and its level variables from coord_names
+        # When drop=False, only remove the dropped variables (which should be empty)
+        coord_names_to_remove = set(drop_variables)
+        if drop:
+            coord_names_to_remove |= set(drop_indexes)
+        coord_names = set(new_variables) | (self._coord_names - coord_names_to_remove)
 
         return self._replace(variables, coord_names=coord_names, indexes=indexes)
 
