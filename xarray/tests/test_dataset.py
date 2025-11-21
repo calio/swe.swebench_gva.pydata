@@ -1716,6 +1716,27 @@ class TestDataset:
         with pytest.raises(TypeError):
             data.loc[dict(dim3="a")] = 0
 
+    def test_loc_with_method_dimension(self):
+        # regression test for https://github.com/pydata/xarray/issues/4695
+        # Naming a dimension "method" should not cause errors when using .loc
+        ds = Dataset(
+            data_vars={"var": (["dim1", "method"], np.zeros((2, 2)))},
+            coords={"dim1": ["x", "y"], "method": ["a", "b"]},
+        )
+        # Test with dict indexing
+        result = ds.loc[dict(dim1="x", method="a")]
+        expected = ds.sel(indexers=dict(dim1="x", method="a"))
+        assert_identical(result, expected)
+
+        # Test with integer coordinates
+        ds_int = Dataset(
+            data_vars={"var": (["dim1", "method"], np.zeros((2, 2)))},
+            coords={"dim1": [0, 1], "method": [0, 1]},
+        )
+        result_int = ds_int.loc[dict(dim1=0, method=0)]
+        expected_int = ds_int.sel(indexers=dict(dim1=0, method=0))
+        assert_identical(result_int, expected_int)
+
     def test_selection_multiindex(self):
         mindex = pd.MultiIndex.from_product(
             [["a", "b"], [1, 2], [-1, -2]], names=("one", "two", "three")

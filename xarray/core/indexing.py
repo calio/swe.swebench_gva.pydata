@@ -188,7 +188,11 @@ def convert_label_indexer(index, label, index_name="", method=None, tolerance=No
                     )
                 indexer = index.get_loc(label_value)
             else:
-                indexer = index.get_loc(label_value, method=method, tolerance=tolerance)
+                # Use get_indexer for method/tolerance support (pandas 2.0 compatibility)
+                indexer_result = index.get_indexer([label_value], method=method, tolerance=tolerance)
+                if indexer_result[0] == -1:
+                    raise KeyError(f"{label_value!r} not found in index")
+                indexer = indexer_result[0]
         elif label.dtype.kind == "b":
             indexer = label
         else:

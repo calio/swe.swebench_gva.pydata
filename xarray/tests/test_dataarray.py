@@ -1170,6 +1170,32 @@ class TestDataArray:
         assert data.loc[True] == 0
         assert data.loc[False] == 1
 
+    def test_loc_with_method_dimension(self):
+        # regression test for https://github.com/pydata/xarray/issues/4695
+        # Naming a dimension "method" should not cause errors when using .loc
+        empty = np.zeros((2, 2))
+        da = DataArray(
+            empty,
+            dims=["dim1", "method"],
+            coords={"dim1": ["x", "y"], "method": ["a", "b"]},
+        )
+        # Test with dict indexing
+        result = da.loc[dict(dim1="x", method="a")]
+        assert result.values == 0
+        assert result.coords["dim1"].values == "x"
+        assert result.coords["method"].values == "a"
+
+        # Test with integer coordinates
+        da_int = DataArray(
+            empty,
+            dims=["dim1", "method"],
+            coords={"dim1": [0, 1], "method": [0, 1]},
+        )
+        result_int = da_int.loc[dict(dim1=0, method=0)]
+        assert result_int.values == 0
+        assert result_int.coords["dim1"].values == 0
+        assert result_int.coords["method"].values == 0
+
     def test_selection_multiindex(self):
         mindex = pd.MultiIndex.from_product(
             [["a", "b"], [1, 2], [-1, -2]], names=("one", "two", "three")
