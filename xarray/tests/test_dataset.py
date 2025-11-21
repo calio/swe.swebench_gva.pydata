@@ -2995,6 +2995,37 @@ class TestDataset:
         assert isinstance(actual.variables["x"], Variable)
         assert actual.xindexes["y"].equals(expected.xindexes["y"])
 
+    def test_swap_dims_does_not_modify_original(self) -> None:
+        # GH#6938 - swap_dims should not modify the original dataset
+        nz = 11
+        ds = Dataset(
+            data_vars={
+                "y": ("z", np.random.rand(nz)),
+                "lev": ("z", np.arange(nz) * 10),
+            },
+        )
+        
+        # Store original dims
+        original_lev_dims = ds["lev"].dims
+        
+        # Apply swap_dims
+        ds2 = (
+            ds.swap_dims(z="lev")
+            .rename_dims(lev="z")
+            .reset_index("lev")
+            .reset_coords()
+        )
+        
+        # Verify ds2 looks like original
+        assert_identical(ds, ds2)
+        
+        # Apply swap_dims to ds2
+        result = ds2.swap_dims(z="lev")
+        
+        # Verify original ds2 was not modified
+        assert ds2["lev"].dims == original_lev_dims
+        assert ds2["lev"].dims == ("z",)
+
     def test_expand_dims_error(self) -> None:
         original = Dataset(
             {
